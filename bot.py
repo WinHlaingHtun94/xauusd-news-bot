@@ -57,13 +57,20 @@ def fetch_full_article(url: str, fallback_summary: str) -> str:
     except Exception:
         return fallback_summary
 
-def translate_full_burmese(title: str, full_text: str) -> str:
+def translate_and_analyze_xau(title: str, full_text: str) -> str:
     prompt = f"""
-အောက်ပါ အင်္ဂလိပ်သတင်း ခေါင်းစဉ်နှင့် စာသားအပြည့်အစုံကို အကျဉ်းမချုံးဘဲ မူရင်းအဓိပ္ပာယ် အတိအကျအတိုင်း သဘာဝကျကျ မြန်မာဘာသာသို့ တိုက်ရိုက် ဘာသာပြန်ပေးပါ။
-စည်းမျဉ်းများ —
-1. အချက်အလက်၊ ဂဏန်းနှင့် အမည်နာမ တစ်ခုမှ မချန်လှပ်ဘဲ အပြည့်အစုံ ဘာသာပြန်ပါ။
-2. ကိုယ်ပိုင်ထင်မြင်ချက် မထည့်ဘဲ မူရင်းသတင်းပါအတိုင်းသာ ရေးပါ။
-3. အပေါ်ဆုံးတွင် မြန်မာလို ဘာသာပြန်ထားသော ခေါင်းစဉ်ကို ထည့်ပြီး အောက်တွင် စာပိုဒ်များကို စနစ်တကျ ခွဲရေးပါ။
+အောက်ပါ အင်္ဂလိပ်သတင်း ခေါင်းစဉ်နှင့် စာသားအပြည့်အစုံကို မြန်မာဘာသာသို့ ဘာသာပြန်ပြီး အောက်ဆုံးတွင် XAUUSD (ရွှေဈေး) အပေါ် သက်ရောက်နိုင်ခြေ AI Summary ကို ထည့်သွင်းရေးသားပေးပါ။
+
+အောက်ပါ ပုံစံ (Format) အတိုင်း တိတိကျကျ ထုတ်ပေးပါ —
+
+[အပိုင်း ၁: သတင်းအပြည့်အစုံ ဘာသာပြန်]
+- ခေါင်းစဉ်နှင့် စာပိုဒ်အားလုံးကို အကျဉ်းမချုံးဘဲ အချက်အလက်၊ ဂဏန်းနှင့် အမည်နာမ တစ်ခုမှ မချန်လှပ်ဘဲ မူရင်းအတိုင်း သဘာဝကျကျ မြန်မာလို အပြည့်အစုံ ဘာသာပြန်ပါ။
+
+━━━━━━━━━━━━━━━━━━
+📊 XAUUSD AI Summary & သုံးသပ်ချက်
+• လားရာ (Bias): [Bullish 🟢 / Bearish 🔴 / Neutral ⚪ တစ်ခုခု ရွေးပါ]
+• Impact အဆင့်: [High / Medium / Low]
+• ဘာဖြစ်နိုင်လဲ: [ဒီသတင်းကြောင့် US Dollar၊ အတိုးနှုန်း သို့မဟုတ် Safe-haven ဝယ်လိုအား အပြောင်းအလဲမှတစ်ဆင့် ရွှေဈေး (XAUUSD) အပေါ် ဘယ်လို အကျိုးသက်ရောက်နိုင်လဲ ဆိုတာကို Trader တစ်ယောက် နားလည်လွယ်အောင် မြန်မာလို ၂ ကြောင်းမှ ၃ ကြောင်း အတိုချုံး ရှင်းပြပါ]
 
 Title: {title}
 
@@ -77,7 +84,7 @@ Article:
         )
         return (response.text or "").strip()
     except Exception as e:
-        return f"ဘာသာပြန် Error: {e}\n\n{title}\n{full_text[:1000]}"
+        return f"ဘာသာပြန်/သုံးသပ်ချက် Error: {e}\n\n{title}\n{full_text[:1000]}"
 
 def send_telegram_chunked(text: str):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
@@ -116,8 +123,8 @@ def main():
 
             if is_relevant(title, summary) and sent_count < 4:
                 full_text = fetch_full_article(link, summary)
-                translated = translate_full_burmese(title, full_text)
-                final_msg = f"📰 XAUUSD / Market News (ဘာသာပြန်အပြည့်အစုံ)\n\n{translated}\n\n🔗 မူရင်းလင့်ခ်: {link}"
+                result = translate_and_analyze_xau(title, full_text)
+                final_msg = f"📰 XAUUSD / Market News\n\n{result}\n\n🔗 မူရင်းလင့်ခ်: {link}"
                 send_telegram_chunked(final_msg)
                 sent_count += 1
                 time.sleep(2)
