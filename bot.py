@@ -22,12 +22,17 @@ RSS_FEEDS = [
 KEYWORDS = [
     "gold", "xau", "fed", "powell", "rate", "inflation", "cpi",
     "tariff", "war", "ceasefire", "iran", "israel", "russia", "ukraine",
-    "trump", "dollar", "treasury", "yield", "geopolitical", "sanction"
+    "trump", "dollar", "treasury", "yield", "geopolitical", "sanction", "trade balance", "gdp"
 ]
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 }
+
+JUNK_PHRASES = [
+    "high risk warning", "advisory disclaimer", "investinglive is not an investment advisor",
+    "trading foreign exchange carries", "black friday", "find more insights"
+]
 
 def load_seen() -> set:
     if os.path.exists(SEEN_FILE):
@@ -50,8 +55,20 @@ def fetch_full_article(url: str, fallback_summary: str) -> str:
     try:
         res = requests.get(url, headers=HEADERS, timeout=12)
         soup = BeautifulSoup(res.text, "html.parser")
-        paragraphs = [p.get_text(" ", strip=True) for p in soup.find_all("p")]
-        clean_paras = [p for p in paragraphs if len(p) > 45]
+        
+        # Footer, Nav, Sidebar, Aside တွေကို အရင်ဖယ်ရှားမယ်
+        for tag in soup(["footer", "nav", "aside", "script", "style"]):
+            tag.decompose()
+
+        container = soup.find("article") or soup.find("main") or soup
+        paragraphs = [p.get_text(" ", strip=True) for p in container.find_all("p")]
+        
+        clean_paras = []
+        for p in paragraphs:
+            lower_p = p.lower()
+            if len(p) > 45 and not any(junk in lower_p for junk in JUNK_PHRASES):
+                clean_paras.append(p)
+
         full_text = "\n\n".join(clean_paras)
         return full_text if len(full_text) > 150 else fallback_summary
     except Exception:
@@ -59,23 +76,25 @@ def fetch_full_article(url: str, fallback_summary: str) -> str:
 
 def translate_and_analyze_xau(title: str, full_text: str) -> str:
     prompt = f"""
-အောက်ပါ အင်္ဂလိပ်သတင်း ခေါင်းစဉ်နှင့် စာသားအပြည့်အစုံကို မြန်မာဘာသာသို့ ဘာသာပြန်ပြီး အောက်ဆုံးတွင် XAUUSD (ရွှေဈေး) အပေါ် သက်ရောက်နိုင်ခြေ AI Summary ကို ထည့်သွင်းရေးသားပေးပါ။
+အောက်ပါ အင်္ဂလိပ်သတင်းကို မြန်မာဘာသာသို့ ဘာသာပြန်ပြီး XAUUSD (ရွှေဈေး) အပေါ် သက်ရောက်နိုင်ခြေ AI Summary ကို မဖြစ်မနေ ထည့်သွင်းပေးပါ။
+Website ကြော်ငြာများနှင့် Disclaimer စာသားများ ပါနေပါက လုံးဝ ဘာသာမပြန်ဘဲ ချန်လှပ်ပါ။
 
-အောက်ပါ ပုံစံ (Format) အတိုင်း တိတိကျကျ ထုတ်ပေးပါ —
+အောက်ပါ Format အတိုင်း တိတိကျကျ ရေးပေးပါ —
 
-[အပိုင်း ၁: သတင်းအပြည့်အစုံ ဘာသာပြန်]
-- ခေါင်းစဉ်နှင့် စာပိုဒ်အားလုံးကို အကျဉ်းမချုံးဘဲ အချက်အလက်၊ ဂဏန်းနှင့် အမည်နာမ တစ်ခုမှ မချန်လှပ်ဘဲ မူရင်းအတိုင်း သဘာဝကျကျ မြန်မာလို အပြည့်အစုံ ဘာသာပြန်ပါ။
-
-━━━━━━━━━━━━━━━━━━
 📊 XAUUSD AI Summary & သုံးသပ်ချက်
 • လားရာ (Bias): [Bullish 🟢 / Bearish 🔴 / Neutral ⚪ တစ်ခုခု ရွေးပါ]
 • Impact အဆင့်: [High / Medium / Low]
-• ဘာဖြစ်နိုင်လဲ: [ဒီသတင်းကြောင့် US Dollar၊ အတိုးနှုန်း သို့မဟုတ် Safe-haven ဝယ်လိုအား အပြောင်းအလဲမှတစ်ဆင့် ရွှေဈေး (XAUUSD) အပေါ် ဘယ်လို အကျိုးသက်ရောက်နိုင်လဲ ဆိုတာကို Trader တစ်ယောက် နားလည်လွယ်အောင် မြန်မာလို ၂ ကြောင်းမှ ၃ ကြောင်း အတိုချုံး ရှင်းပြပါ]
+• ဘာဖြစ်နိုင်လဲ: [ဒီသတင်းကြောင့် US Dollar၊ အတိုးနှုန်း သို့မဟုတ် Safe-haven ဝယ်လိုအားမှတစ်ဆင့် ရွှေဈေး (XAUUSD) အပေါ် ဘယ်လို အကျိုးသက်ရောက်နိုင်လဲ ဆိုတာကို Trader တစ်ယောက် နားလည်လွယ်အောင် မြန်မာလို ၂ ကြောင်းမှ ၃ ကြောင်း အတိုချုံး ရှင်းပြပါ]
+
+━━━━━━━━━━━━━━━━━━
+📰 သတင်းအပြည့်အစုံ ဘာသာပြန်
+
+[ခေါင်းစဉ်နှင့် သတင်းစာပိုဒ်အားလုံးကို အကျဉ်းမချုံးဘဲ အချက်အလက်နှင့် ဂဏန်းများ အတိအကျအတိုင်း မြန်မာလို အပြည့်အစုံ ဘာသာပြန်ပါ]
 
 Title: {title}
 
 Article:
-{full_text[:8000]}
+{full_text[:6000]}
 """
     try:
         response = client.models.generate_content(
@@ -124,7 +143,7 @@ def main():
             if is_relevant(title, summary) and sent_count < 4:
                 full_text = fetch_full_article(link, summary)
                 result = translate_and_analyze_xau(title, full_text)
-                final_msg = f"📰 XAUUSD / Market News\n\n{result}\n\n🔗 မူရင်းလင့်ခ်: {link}"
+                final_msg = f"{result}\n\n🔗 မူရင်းလင့်ခ်: {link}"
                 send_telegram_chunked(final_msg)
                 sent_count += 1
                 time.sleep(2)
